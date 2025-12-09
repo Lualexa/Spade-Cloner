@@ -1,7 +1,20 @@
 import sys, discord
+from typing import Callable
 from discord.ext import commands
 
 
+async def catch_module_errors(module_name:str, op_name: list[str], op_func: Callable):
+    try:
+        await op_func()
+    except commands.errors.ExtensionNotFound:
+        response = f"Module {module_name} does not exist"
+    except commands.errors.ExtensionNotLoaded:
+        response = f"Module {module_name} is not loaded"
+    except commands.errors.ExtensionFailed as err:
+        response = f"Failed {op_name[0]} module {module_name}: {err}"
+    else:
+        response = f"Successfully {op_name[1]} {module_name}"
+    return response
 
 
 class CriticalCog(Exception):
@@ -16,18 +29,13 @@ class Admin(commands.Cog):
     @commands.command()
     @commands.is_owner()
     async def load(self, ctx, module):
-        try:
-            self.client.load_extension(f"cogs.{module}")
-        except commands.errors.ExtensionNotFound:
-            response = f"Module {module} does not exist"
-        except commands.errors.ExtensionAlreadyLoaded:
-            response = f"Module {module} is already loaded"
-        except commands.errors.ExtensionFailed as err:
-            response = f"Failed loading module {module}"
-            print(f"{response}: {err}")
-        else:
-            response = f"Successfully loaded {module}"
-            print(response)
+        response = await catch_module_errors(
+            module,
+            ["loading", "loaded"],
+            lambda: self.client.load_extension(f"cogs.{module}")
+        )
+
+        print(response)
 
         await ctx.message.reply(response, mention_author = False)
 
@@ -36,15 +44,14 @@ class Admin(commands.Cog):
     async def unload(self, ctx, module):
         if module in self.critical_cogs:
             raise CriticalCog
-        try:
-            self.client.unload_extension(f"cogs.{module}")
-        except commands.errors.ExtensionNotFound:
-            response = f"Module {module} does not exist."
-        except commands.errors.ExtensionNotLoaded:
-            response = f"Module {module} is not loaded."
-        else:
-            response = f"Successfully unloaded {module}"
-            print(response)
+        
+        response = await catch_module_errors(
+            module,
+            ["unloading", "unloaded"],
+            lambda: self.client.unload_extension(f"cogs.{module}")
+        )
+
+        print(response)
 
         await ctx.message.reply(response, mention_author = False)
 
@@ -53,18 +60,14 @@ class Admin(commands.Cog):
     async def reload(self, ctx, module):
         if module in self.critical_cogs:
             raise CriticalCog
-        try:
-            self.client.reload_extension(f"cogs.{module}")
-        except commands.errors.ExtensionNotFound:
-            response = f"Module {module} does not exist"
-        except commands.errors.ExtensionNotLoaded:
-            response = f"Module {module} is not loaded"
-        except commands.errors.ExtensionFailed as err:
-            response = f"Failed reloading module {module}"
-            print(f"{response}: {err}")
-        else:
-            response = f"Successfully reloaded {module}"
-            print(response)
+
+        response = await catch_module_errors(
+            module,
+            ["loading", "loaded"],
+            lambda: self.client.reload_extension(f"cogs.{module}")
+        )
+
+        print(response)
 
         await ctx.message.reply(response, mention_author = False)
 
