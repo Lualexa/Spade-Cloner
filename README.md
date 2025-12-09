@@ -1,2 +1,2 @@
 # Spade-Cloner
-Clone a discord server (spade squad) from a backed up set of json data
+Clone a discord server (spade squad) from a backup set of json data
