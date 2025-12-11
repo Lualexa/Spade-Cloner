@@ -1,95 +1,39 @@
-import sys, discord
 from typing import Callable, Literal
-from discord.ext import commands
+from discord import TextChannel, PartialMessageable
+from discord.abc import PrivateChannel
+from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner
+
+from utils.webhooks import WebhookSender
 
 
-async def catch_module_errors(module_name:str, op_name: list[str], op_func: Callable):
-    try:
-        await op_func()
-    except commands.errors.ExtensionNotFound:
-        response = f"Module {module_name} does not exist"
-    except commands.errors.ExtensionNotLoaded:
-        response = f"Module {module_name} is not loaded"
-    except commands.errors.ExtensionFailed as err:
-        response = f"Failed {op_name[0]} module {module_name}: {err}"
-    else:
-        response = f"Successfully {op_name[1]} {module_name}"
-    return response
-
-
-class CriticalCog(Exception):
-    pass
-
-class Admin(commands.Cog):
-    def __init__(self, client: commands.Bot):
+class Clone(Cog):
+    def __init__(self, client: Bot):
         self.client = client
-        self.critical_modules = ["error"]
 
-    # Management commands
-    @commands.command()
-    @commands.is_owner()
-    async def load_module(self, ctx, module:str):
-        response = await catch_module_errors(
-            module,
-            ["loading", "loaded"],
-            lambda: self.client.load_extension(f"cogs.{module}")
-        )
+    @command(name="cloneme")
+    async def clone_me(self, ctx:Context):
 
-        print(response)
+        channel = ctx.channel
 
-        await ctx.message.reply(response, mention_author = False)
 
-    @commands.command()
-    @commands.is_owner()
-    async def unload_module(self, ctx, module:str):
-        if module in self.critical_modules:
-            raise CriticalCog
+        # Create webhook
+        if channel is None or isinstance(channel, PrivateChannel) or isinstance(channel, PartialMessageable):
+            raise ChannelNotFound(channel.id)
+
+        if not isinstance(channel, TextChannel):
+            raise ChannelNotReadable(channel)
+
+        webhook = await channel.create_webhook(name="Spade webhook", reason="Cloning messages")
+        sender = WebhookSender(webhook)
+
+        # Write messages
+        await sender.send(content="teeest :3", username=f"{ctx.author.display_name} V2", avatar_url=ctx.author.display_avatar.url)
         
-        response = await catch_module_errors(
-            module,
-            ["unloading", "unloaded"],
-            lambda: self.client.unload_extension(f"cogs.{module}")
-        )
+        # Cleanup
+        await webhook.delete(reason="Cleanup")
 
-        print(response)
-
-        await ctx.message.reply(response, mention_author = False)
-
-    @commands.command()
-    @commands.is_owner()
-    async def reload_module(self, ctx, module:str):
-        if module in self.critical_modules:
-            raise CriticalCog
-
-        response = await catch_module_errors(
-            module,
-            ["reloading", "reloaded"],
-            lambda: self.client.reload_extension(f"cogs.{module}")
-        )
-
-        print(response)
-
-        await ctx.message.reply(response, mention_author = False)
+        await ctx.message.reply("I cloned you x3", mention_author = False)
 
 
-    @commands.command()
-    @commands.is_owner()
-    async def set_status(self, ctx, name:str, visibillity:str):
-        valid_visibilities: list[str] = ["online", "idle", "dnd", "invisible"]
-        if len(name) > 64:
-            await ctx.message.reply(f"The name is too long...", mention_author = False)
-            return
-
-        if visibillity not in valid_visibilities:
-            await ctx.message.reply(f"That's invalid! Use one of these: `{valid_visibilities}`", mention_author = False)
-            return
-
-
-        default_activity = discord.Activity(name=name, type=0)
-        await self.client.change_presence(status=discord.Status(visibillity), activity=default_activity)
-
-        await ctx.message.reply("Done x3", mention_author = False)
-
-
-async def setup(client: commands.Bot):
-    await client.add_cog(Admin(client))
+async def setup(client: Bot):
+    await client.add_cog(Clone(client))
