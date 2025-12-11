@@ -1,0 +1,8 @@
+{
+    "venvPath": ".",
+    "venv": ".venv",
+
+    "reportOptionalSubscript": false,
+    "reportOptionalMemberAccess": false,
+    "typeCheckingMode": "standard",
+}

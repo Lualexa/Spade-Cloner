@@ -1,0 +1,11 @@
+__pycache__
+.venv
+.vscode
+avatars
+db/packager/*
+files
+*.db-journal
+*.db
+token.txt
+admin.list
+blacklist/terms.py
