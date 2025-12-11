@@ -1,13 +1,18 @@
 import sys
 from discord.ext.commands import Bot, Cog, CommandNotFound
 
+from logger import Logger
+
 
 class GlobalErrorHandler(Cog):
     def __init__(self, client: Bot):
         self.client = client
+        self.logger = Logger()
 
     @Cog.listener()
     async def on_command_error(self, ctx, error):
+
+        self.logger.opt(exception=error).error("Something went wrong")
 
         # Get original error if error has a cause
         if error.__cause__:
@@ -22,13 +27,15 @@ class GlobalErrorHandler(Cog):
         if error_handler:
             answer = error_handler(error)
         else:
-            if ctx.cog and ctx.cog._get_overridden_method(ctx.cog.cog_command_error) is None:
-                answer = "Something went wrong"
-            else:
-                print(type(error), error)
+            answer = self.GeneralError(error)
+            if not ctx.cog or ctx.cog._get_overridden_method(ctx.cog.cog_command_error) is not None:
                 return
 
         await ctx.message.reply(answer, mention_author = False)
+
+    # General error
+    def GeneralError(self, error):
+        return f"Something went wrong..."
 
     # Errors being handled
     def BotMissingPermissions(self, error):
@@ -65,6 +72,10 @@ class GlobalErrorHandler(Cog):
     def CriticalCog(self, error):
         return "That's a critical module, I'm not unloading that >:3"
     
+    def NoWebhook(self, error):
+        return "Something went wrong and the code tried to do webhook operations with no webhook..."
+    
+
 
 async def setup(bot: Bot):
     await bot.add_cog(GlobalErrorHandler(bot))
