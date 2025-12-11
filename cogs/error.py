@@ -32,13 +32,13 @@ class GlobalErrorHandler(commands.Cog):
 
     # Errors being handled
     def BotMissingPermissions(self, error):
-        return f"I do not have the {error.missing_perms} permission to do that"
+        return f"I can't do {error.missing_perms} stuff.."
 
     def MissingRequiredArgument(self, error):
-        return f"Missing parameter {error.param}"
+        return f"I need this parameter too `{error.param}` :3"
 
     def TooManyArguments(self, error):
-        return "Too many arguments"
+        return "Too many arguments!"
 
     def BadArgument(self, error):
         return f"Invalid argument, {error}"
@@ -47,22 +47,23 @@ class GlobalErrorHandler(commands.Cog):
         return f"Could not fetch channel `{error.argument}`"
 
     def ChannelNotReadable(self, error):
-        return f"I do not have permission to read that channel"
+        return f"I can't read that channel"
 
     def MessageNotFound(self, error):
-        return f"Could not fetch message `{error.argument}`"
+        return f"I can't find this message.. `{error.argument}`"
 
     def MaxConcurrencyReached(self, error):
-        return f"Sorry, This command was busy"
+        return f"I'm already doing that.. hold on ;-;"
 
     def NotOwner(self, error):
         return "no"
 
+    # Custom
     def DatabaseError(self, error):
         return f"Database error: `{error.args[0]}`"
 
     def CriticalCog(self, error):
-        return "Cannot unload a critical cog"
+        return "That's a critical module, I'm not unloading that >:3"
 
 
 async def setup(bot: commands.Bot):
