@@ -1,33 +1,33 @@
 import sys, discord
 from typing import Callable, Literal
-from discord.ext import commands
+from discord.ext.commands import Cog, Bot, command, is_owner, errors
 
 
 async def catch_module_errors(module_name:str, op_name: list[str], op_func: Callable):
     try:
         await op_func()
-    except commands.errors.ExtensionNotFound:
+    except errors.ExtensionNotFound:
         response = f"Module {module_name} does not exist"
-    except commands.errors.ExtensionNotLoaded:
+    except errors.ExtensionNotLoaded:
         response = f"Module {module_name} is not loaded"
-    except commands.errors.ExtensionFailed as err:
+    except errors.ExtensionFailed as err:
         response = f"Failed {op_name[0]} module {module_name}: {err}"
     else:
-        response = f"Successfully {op_name[1]} {module_name}"
+        response = f"Successfully {op_name[1]} module {module_name}"
     return response
 
 
 class CriticalCog(Exception):
     pass
 
-class Admin(commands.Cog):
-    def __init__(self, client: commands.Bot):
+class Admin(Cog):
+    def __init__(self, client: Bot):
         self.client = client
         self.critical_modules = ["error"]
 
     # Management commands
-    @commands.command()
-    @commands.is_owner()
+    @command()
+    @is_owner()
     async def load_module(self, ctx, module:str):
         response = await catch_module_errors(
             module,
@@ -39,8 +39,8 @@ class Admin(commands.Cog):
 
         await ctx.message.reply(response, mention_author = False)
 
-    @commands.command()
-    @commands.is_owner()
+    @command()
+    @is_owner()
     async def unload_module(self, ctx, module:str):
         if module in self.critical_modules:
             raise CriticalCog
@@ -55,8 +55,8 @@ class Admin(commands.Cog):
 
         await ctx.message.reply(response, mention_author = False)
 
-    @commands.command()
-    @commands.is_owner()
+    @command()
+    @is_owner()
     async def reload_module(self, ctx, module:str):
         if module in self.critical_modules:
             raise CriticalCog
@@ -72,8 +72,8 @@ class Admin(commands.Cog):
         await ctx.message.reply(response, mention_author = False)
 
 
-    @commands.command()
-    @commands.is_owner()
+    @command()
+    @is_owner()
     async def set_status(self, ctx, name:str, visibillity:str):
         valid_visibilities: list[str] = ["online", "idle", "dnd", "invisible"]
         if len(name) > 64:
@@ -91,5 +91,5 @@ class Admin(commands.Cog):
         await ctx.message.reply("Done x3", mention_author = False)
 
 
-async def setup(client: commands.Bot):
+async def setup(client: Bot):
     await client.add_cog(Admin(client))

@@ -1,5 +1,5 @@
 import sys, sqlite3, zlib, requests
-from discord.ext import commands
+from discord.ext.commands import BadArgument, Bot, ChannelNotFound, ChannelNotReadable, Cog, command, max_concurrency
 from datetime import datetime
 
 from cogs.error import GlobalErrorHandler
@@ -24,23 +24,23 @@ except Exception as err:
 
 
 # Archive cog
-class Archive(commands.Cog):
-    def __init__(self, client: commands.Bot):
+class Archive(Cog):
+    def __init__(self, client: Bot):
         self.client = client
 
     # Add channel
-    @commands.command()
-    @commands.max_concurrency(1)
+    @command()
+    @max_concurrency(1)
     async def add_channel(self, ctx, channel_id):
         try:
             # Get channel
             channel = self.client.get_channel(int(channel_id))
             if not channel:
-                raise commands.ChannelNotFound(channel_id)
+                raise ChannelNotFound(channel_id)
             elif str(channel.type) != "text":
-                raise commands.ChannelNotReadable(channel_id)
+                raise ChannelNotFound(channel_id)
         except ValueError:
-            raise commands.BadArgument("must be a channel ID")
+            raise BadArgument("must be a channel ID")
 
         # Add category if not in the database
         if channel.category:
@@ -70,8 +70,8 @@ class Archive(commands.Cog):
 
 
     # Update
-    @commands.command()
-    @commands.max_concurrency(1)
+    @command()
+    @max_concurrency(1)
     async def update(self, ctx):
         cur, counter = db.cursor(), []
         channels = cur.execute("SELECT chn_id, name FROM channels").fetchall()
@@ -86,11 +86,11 @@ class Archive(commands.Cog):
             try:
                 channel = self.client.get_channel(db_channel["chn_id"])
                 if not channel:
-                    raise commands.ChannelNotFound(db_channel["chn_id"])
+                    raise ChannelNotFound(db_channel["chn_id"])
                 elif str(channel.type) != "text":
-                    raise commands.ChannelNotReadable(db_channel["chn_id"])
+                    raise ChannelNotReadable(db_channel["chn_id"])
             except ValueError:
-                raise commands.BadArgument("must be a channel ID")
+                raise BadArgument("must be a channel ID")
 
             counter.append({"users":0, "messages":0})
 
@@ -152,7 +152,7 @@ class Archive(commands.Cog):
         await ctx.message.reply(reply+"```", mention_author=False)
 
 
-    @commands.command()
+    @command()
     async def download(self, ctx):
         cur = db.cursor()
         attachments = cur.execute("""

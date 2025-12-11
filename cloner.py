@@ -1,12 +1,12 @@
 import os, discord
-from discord.ext import commands
+from discord.ext.commands import Bot
 
 intents = discord.Intents.default()
 intents.message_content = True
 
 default_activity = discord.Activity(name="Archiving and stuff.. :3", type=0)
 
-client = commands.Bot(
+client = Bot(
     command_prefix = f"!", #"♤",
     intents=intents,
     owner_ids = [

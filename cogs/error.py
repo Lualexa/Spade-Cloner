@@ -1,12 +1,12 @@
 import sys
-from discord.ext import commands
+from discord.ext.commands import Bot, Cog, CommandNotFound
 
 
-class GlobalErrorHandler(commands.Cog):
-    def __init__(self, client: commands.Bot):
+class GlobalErrorHandler(Cog):
+    def __init__(self, client: Bot):
         self.client = client
 
-    @commands.Cog.listener()
+    @Cog.listener()
     async def on_command_error(self, ctx, error):
 
         # Get original error if error has a cause
@@ -14,7 +14,7 @@ class GlobalErrorHandler(commands.Cog):
             error = getattr(error, "__cause__", error)
 
         # Ignore command not found
-        if isinstance(error, commands.CommandNotFound):
+        if isinstance(error, CommandNotFound):
             return
 
         # Get the handler for this error
@@ -44,10 +44,10 @@ class GlobalErrorHandler(commands.Cog):
         return f"Invalid argument, {error}"
 
     def ChannelNotFound(self, error):
-        return f"Could not fetch channel `{error.argument}`"
+        return f"Could not find channel `{error.argument}`"
 
     def ChannelNotReadable(self, error):
-        return f"I can't read that channel"
+        return f"I can't interact with that channel"
 
     def MessageNotFound(self, error):
         return f"I can't find this message.. `{error.argument}`"
@@ -64,7 +64,7 @@ class GlobalErrorHandler(commands.Cog):
 
     def CriticalCog(self, error):
         return "That's a critical module, I'm not unloading that >:3"
+    
 
-
-async def setup(bot: commands.Bot):
+async def setup(bot: Bot):
     await bot.add_cog(GlobalErrorHandler(bot))
