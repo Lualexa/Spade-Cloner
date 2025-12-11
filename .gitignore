@@ -8,3 +8,4 @@ files
 *.db
 token.txt
 admin.list
+blacklist/terms.py
