@@ -1,5 +1,5 @@
 import sys, discord
-from typing import Callable
+from typing import Callable, Literal
 from discord.ext import commands
 
 
@@ -21,14 +21,14 @@ class CriticalCog(Exception):
     pass
 
 class Admin(commands.Cog):
-    def __init__(self, client):
+    def __init__(self, client: commands.Bot):
         self.client = client
-        self.critical_cogs = ["admin", "error"]
+        self.critical_modules = ["error"]
 
     # Management commands
     @commands.command()
     @commands.is_owner()
-    async def load(self, ctx, module):
+    async def load_module(self, ctx, module:str):
         response = await catch_module_errors(
             module,
             ["loading", "loaded"],
@@ -41,8 +41,8 @@ class Admin(commands.Cog):
 
     @commands.command()
     @commands.is_owner()
-    async def unload(self, ctx, module):
-        if module in self.critical_cogs:
+    async def unload_module(self, ctx, module:str):
+        if module in self.critical_modules:
             raise CriticalCog
         
         response = await catch_module_errors(
@@ -57,13 +57,13 @@ class Admin(commands.Cog):
 
     @commands.command()
     @commands.is_owner()
-    async def reload(self, ctx, module):
-        if module in self.critical_cogs:
+    async def reload_module(self, ctx, module:str):
+        if module in self.critical_modules:
             raise CriticalCog
 
         response = await catch_module_errors(
             module,
-            ["loading", "loaded"],
+            ["reloading", "reloaded"],
             lambda: self.client.reload_extension(f"cogs.{module}")
         )
 
@@ -72,5 +72,24 @@ class Admin(commands.Cog):
         await ctx.message.reply(response, mention_author = False)
 
 
-async def setup(client):
+    @commands.command()
+    @commands.is_owner()
+    async def set_status(self, ctx, name:str, visibillity:str):
+        valid_visibilities: list[str] = ["online", "idle", "dnd", "invisible"]
+        if len(name) > 64:
+            await ctx.message.reply(f"The name is too long...", mention_author = False)
+            return
+
+        if visibillity not in valid_visibilities:
+            await ctx.message.reply(f"That's invalid! Use one of these: `{valid_visibilities}`", mention_author = False)
+            return
+
+
+        default_activity = discord.Activity(name=name, type=0)
+        await self.client.change_presence(status=discord.Status(visibillity), activity=default_activity)
+
+        await ctx.message.reply("Done x3", mention_author = False)
+
+
+async def setup(client: commands.Bot):
     await client.add_cog(Admin(client))
