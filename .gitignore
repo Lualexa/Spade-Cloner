@@ -9,3 +9,7 @@ files
 token.txt
 admin.list
 blacklist/terms.py
+*.json
+*.yaml
+*.yml
+*.log
