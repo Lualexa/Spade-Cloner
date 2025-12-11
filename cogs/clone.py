@@ -1,38 +1,47 @@
-from typing import Callable, Literal
-from discord import TextChannel, PartialMessageable
-from discord.abc import PrivateChannel
+from discord.webhook.async_ import Webhook
+from typing import Callable, List, Literal
+from discord import TextChannel, PartialMessageable, webhook
+from discord.abc import Messageable, PrivateChannel
 from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner
 
-from utils.webhooks import WebhookSender
+from logger import Logger
 
+from utils.webhooks import WebhookManager
+
+logger = Logger()
 
 class Clone(Cog):
+
     def __init__(self, client: Bot):
         self.client = client
+        self.logger = Logger()
+
 
     @command(name="cloneme")
     async def clone_me(self, ctx:Context):
 
-        channel = ctx.channel
+        channel: Messageable = ctx.channel
 
-
-        # Create webhook
+        # Is channel valid
         if channel is None or isinstance(channel, PrivateChannel) or isinstance(channel, PartialMessageable):
             raise ChannelNotFound(channel.id)
-
         if not isinstance(channel, TextChannel):
             raise ChannelNotReadable(channel)
 
-        webhook = await channel.create_webhook(name="Spade webhook", reason="Cloning messages")
-        sender = WebhookSender(webhook)
 
+        # Setup webhook manager
+        manager: WebhookManager = await WebhookManager.new(channel, "Message cloning")
+       
         # Write messages
-        await sender.send(content="teeest :3", username=f"{ctx.author.display_name} V2", avatar_url=ctx.author.display_avatar.url)
+        await manager.send(content="teeest :3", username=f"{ctx.author.display_name} V2", avatar_url=ctx.author.display_avatar.url)
         
         # Cleanup
-        await webhook.delete(reason="Cleanup")
+        await manager.cleanup()
 
         await ctx.message.reply("I cloned you x3", mention_author = False)
+
+
+
 
 
 async def setup(client: Bot):
