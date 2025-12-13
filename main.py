@@ -5,33 +5,21 @@ from datetime import datetime
 import discord
 from discord.ext.commands import Bot
 from discord.flags import Intents
+
+import config
+
 from logger import Logger
 
 logger: Logger | None = None
-config: dict[str, Any] | None = None
-
-
-
-def load_config():
-    config_filename = "config.yaml"
-    with open(config_filename, "r") as file:
-        user_config = yaml.safe_load(file)#
-        print(user_config)
-        return user_config
-
-
-
 
 # Configure intents
 intents: Intents = discord.Intents.default()
 intents.message_content = True
 
-
 client = Bot(
     command_prefix = f"!", #"♤",
     intents=intents
 )
-
 
 # Discord events
 @client.event
@@ -52,7 +40,6 @@ async def on_ready():
     await client.tree.sync()
 
 
-
 if __name__ == "__main__":
     file_handler = logging.FileHandler(f'{datetime.now().strftime("%d-%m-%Y")}-discord.log')
     file_handler.setLevel(logging.DEBUG)
@@ -62,7 +49,9 @@ if __name__ == "__main__":
     logger.bind(source="Configuration")
     logger.info("Logging in discord account...")
 
-    config = load_config()
+    # Load config
+    config.load()
 
-    client.owner_ids = config["Admins"]
-    client.run(config["Token"])
+    client.owner_ids = config.admin_ids
+
+    client.run(config.token)
