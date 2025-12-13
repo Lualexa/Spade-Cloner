@@ -66,15 +66,30 @@ class GlobalErrorHandler(Cog):
         return "no"
 
     # Custom
-    def DatabaseError(self, error):
-        return f"Database error: `{error.args[0]}`"
 
     def CriticalCog(self, error):
         return "That's a critical module, I'm not unloading that >:3"
     
+    # ============= Webhooks =============
     def NoWebhook(self, error):
         return "Something went wrong and the code tried to do webhook operations with no webhook..."
     
+    # ============= Archive ==============
+    def ArchiveDirectoryNotFound(self, error):
+        return "The archive directory wasn't set (Config file issues)"
+    
+    def NoArchiveChannelStream(self, error):
+        return "Something went very wrong and the channel stream is null ??"
+
+    def NoArchiveChannelID(self, error):
+        return "No channel ID passed"
+
+    def InvalidArchivedChannelID(self, error):
+        return "That.. isn't a valid channel ID"
+
+    def ChannelNotArchived(self, error):
+        return "This channel isn't in the archive (or maybe you sent the wrong ID ?)"
+
 
 
 async def setup(bot: Bot):
