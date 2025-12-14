@@ -27,29 +27,6 @@ class Clone(Cog):
         self.logger = Logger()
 
 
-    @command(name="cloneme")
-    async def clone_me(self, ctx:Context):
-
-        output_channel: Messageable = ctx.channel
-
-        # Is channel valid
-        if output_channel is None or isinstance(output_channel, PrivateChannel) or isinstance(output_channel, PartialMessageable):
-            raise ChannelNotFound(output_channel.id)
-        if not isinstance(output_channel, TextChannel):
-            raise ChannelNotReadable(output_channel)
-
-
-        # Setup webhook manager
-        manager: WebhookManager = await WebhookManager.new(output_channel, "Message cloning")
-       
-        # Write messages
-        await manager.send(content="teeest :3", username=f"{ctx.author.display_name} V2", avatar_url=ctx.author.display_avatar.url)
-        
-        # Cleanup
-        await manager.cleanup()
-
-        await ctx.message.reply("I cloned you x3", mention_author = False)
-
 
     @command(name="clonehere")
     async def clonehere(self, ctx:Context, channel_id: int, limit:int):
@@ -96,13 +73,26 @@ class Clone(Cog):
             avatar_url: str | None = user.avatar.url if user else None
             display_name: str = user.display_name if user else message.author.nickname
             user_name: str = user.name if user else message.author.name
+            
 
             creation_time = datetime.strptime(
                 message.timestamp, "%Y-%m-%dT%H:%M:%S.%f%z"
             ).strftime("%d/%m/%Y %H:%M")
 
-            # TODO: split messages where content is too long
+            formatted_username: str = f"{display_name}  ({user_name}) at {creation_time}"
+            
             content: str = message.content
+
+            while len(message.content) >= 2000:
+                
+                start_content = content[2000:]
+                content = content[:2000]
+
+                await manager.send(
+                    content=start_content,
+                    username=formatted_username,
+                    avatar_url=avatar_url,
+                )
 
             # TODO: check if size cap is per file or per file bundle
             # TODO: ignore files higher than size cap
@@ -113,7 +103,7 @@ class Clone(Cog):
 
             await manager.send(
                 content=content,
-                username=f"{display_name}  ({user_name}) at {creation_time}",
+                username=formatted_username,
                 avatar_url=avatar_url,
                 files=files,
             )
