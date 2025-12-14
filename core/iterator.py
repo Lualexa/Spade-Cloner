@@ -12,6 +12,7 @@ from discord.utils import MISSING
 from discord import TextChannel, Webhook
 
 import config
+from core.types import Message
 from logger import Logger
 
 
@@ -52,12 +53,12 @@ class ArchivedChannelIterator:
         self.__channel_stream: BinaryIO = open(self.channel_path, "rb")
 
 
-    def __iter__(self) -> Generator[items, None, None]:
+    def __iter__(self) -> Generator[Message, Any, None]:
         if not self.__channel_stream:
             raise NoArchiveChannelStream()
         
-        for message in ijson.items(self.__channel_stream, "messages.item"):
-            yield message
+        for raw_message in ijson.items(self.__channel_stream, "messages.item"):
+            yield Message(**raw_message)
         
         self.__cleanup()
 
