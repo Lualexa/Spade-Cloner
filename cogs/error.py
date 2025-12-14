@@ -65,6 +65,10 @@ class GlobalErrorHandler(Cog):
     def NotOwner(self, error):
         return "no"
 
+    # Pydantic
+    def ValidationError(self, error):
+        return "There was a mismatch with the archived data structure.. check logs :/"
+
     # Custom
 
     def CriticalCog(self, error):
