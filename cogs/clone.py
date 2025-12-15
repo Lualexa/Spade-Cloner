@@ -12,6 +12,7 @@ from discord.abc import MISSING, Messageable, PrivateChannel
 from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner
 
 import config
+from core.constants import MAX_FILE_SIZE, MAX_MESSAGE_LENGTH
 from core.types import Message
 from logger import Logger
 
@@ -29,7 +30,7 @@ class Clone(Cog):
 
 
     @command(name="clonehere")
-    async def clonehere(self, ctx:Context, channel_id: int, limit:int):
+    async def clonehere(self, ctx:Context, channel_id: int, limit:int | None = None):
 
         output_channel: Messageable = ctx.channel
 
@@ -47,8 +48,7 @@ class Clone(Cog):
         # TODO: start_message_id parameter
         for i, message in enumerate[Message](ArchivedChannelIterator(channel_id)):
 
-            # Stop if the limit is hit
-            if i >= limit:
+            if limit and i >= limit:
                 break
 
             # TODO: handle bots properly (embeds etc)
@@ -67,42 +67,40 @@ class Clone(Cog):
                     user = await self.client.fetch_user(user_id)
                 except NotFound as err:
                     self.logger.debug(f"User {message.author.name} ({message.author.id}) not found")
+            
+            # Handle files
+            files: list[File] = []
+            for file in message.attachments:
 
+                if file.fileSizeBytes > MAX_FILE_SIZE:
+                    # TODO: Log to separate file
+                    self.logger.error(f"File exceeds max size: {file.url}")
+                    continue
+
+                files.append(File(
+                    fp=os.path.join(config.archive_directory, file.url),
+                    filename=file.fileName
+                ))
+            
 
             # TODO: Potentially fallback to uploading avatars if the user isn"t found ?
             avatar_url: str | None = user.avatar.url if user else None
             display_name: str = user.display_name if user else message.author.nickname
             user_name: str = user.name if user else message.author.name
-            
-
             creation_time = datetime.strptime(
                 message.timestamp, "%Y-%m-%dT%H:%M:%S.%f%z"
             ).strftime("%d/%m/%Y %H:%M")
 
             formatted_username: str = f"{display_name}  ({user_name}) at {creation_time}"
-            
-            content: str = message.content
 
-            while len(message.content) >= 2000:
-                
-                start_content = content[2000:]
-                content = content[:2000]
-
-                await manager.send(
-                    content=start_content,
-                    username=formatted_username,
-                    avatar_url=avatar_url,
-                )
-
-            # TODO: check if size cap is per file or per file bundle
-            # TODO: ignore files higher than size cap
-            files: list[File] = [File(
-                fp=os.path.join(config.archive_directory, file.url),
-                filename=file.fileName
-            ) for file in message.attachments]
+            # Chunk text content into multiple messages if it is too long
+            text_content: str = message.content
+            while len(text_content) >= MAX_MESSAGE_LENGTH:
+                await manager.send(content=text_content[:MAX_MESSAGE_LENGTH], username=formatted_username, avatar_url=avatar_url)
+                text_content = text_content[MAX_MESSAGE_LENGTH:]
 
             await manager.send(
-                content=content,
+                content=text_content,
                 username=formatted_username,
                 avatar_url=avatar_url,
                 files=files,
