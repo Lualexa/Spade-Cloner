@@ -33,6 +33,10 @@ class GlobalErrorHandler(Cog):
 
         await ctx.message.reply(answer, mention_author = False)
 
+    # API Error
+    def HTTPException(self, error) -> str:
+        return f"Discord API Error: {error}"
+
     # General error
     def GeneralError(self, error):
         return f"Something went wrong..."
