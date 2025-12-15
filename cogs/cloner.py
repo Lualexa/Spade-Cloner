@@ -21,7 +21,7 @@ from core.webhooks import WebhookManager
 
 logger = Logger()
 
-class Clone(Cog):
+class Cloner(Cog):
 
     def __init__(self, client: Bot):
         self.client = client
@@ -115,4 +115,4 @@ class Clone(Cog):
 
 
 async def setup(client: Bot):
-    await client.add_cog(Clone(client))
+    await client.add_cog(Cloner(client))

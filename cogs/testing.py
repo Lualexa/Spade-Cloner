@@ -25,7 +25,7 @@ from core.webhooks import WebhookManager
 
 logger = Logger()
 
-class Test(Cog):
+class Testing(Cog):
 
     def __init__(self, client: Bot):
         self.client = client
@@ -106,4 +106,4 @@ Sed maxime iure ea recusandae pariatur placeat inventore. Deleniti sed unde aper
 
 
 async def setup(client: Bot):
-    await client.add_cog(Test(client))
+    await client.add_cog(Testing(client))
