@@ -1,13 +1,10 @@
-from discord.file import File
-
-
 import os
-from typing import Any
+from typing import Any, Tuple
 
 
 from datetime import datetime
 
-from discord import NotFound, TextChannel, PartialMessageable, User, File
+from discord import NotFound, TextChannel, PartialMessageable, User, File, Emoji
 from discord.abc import MISSING, Messageable, PrivateChannel
 from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner
 
@@ -40,6 +37,11 @@ class Cloner(Cog):
         if not isinstance(output_channel, TextChannel):
             raise ChannelNotReadable(output_channel)
 
+        # Get guild emojis
+        emoji_mapping: dict[str, Emoji] = dict(zip(
+            list(map(lambda x: x.name, list(ctx.guild.emojis))),
+            list(ctx.guild.emojis)
+        ))
 
         # Setup webhook manager
         manager: WebhookManager = await WebhookManager.new(channel=output_channel, purpose="Message cloning")
@@ -91,10 +93,18 @@ class Cloner(Cog):
                 message.timestamp, "%Y-%m-%dT%H:%M:%S.%f%z"
             ).strftime("%d/%m/%Y %H:%M")
 
-            formatted_username: str = f"{display_name}  ({user_name}) at {creation_time}"
+            formatted_username: str = f"{display_name if '♤' in display_name else f'♤ {display_name} ♤'}  ({user_name}) at {creation_time}"
+
+            text_content: str = message.content
+
+            # Process emojis in message text
+            for emoji in message.inlineEmojis:
+                text_content = text_content.replace(
+                    f":{emoji.name}:",
+                    str(emoji_mapping[emoji.name])
+                )
 
             # Chunk text content into multiple messages if it is too long
-            text_content: str = message.content
             while len(text_content) >= MAX_MESSAGE_LENGTH:
                 await manager.send(content=text_content[:MAX_MESSAGE_LENGTH], username=formatted_username, avatar_url=avatar_url)
                 text_content = text_content[MAX_MESSAGE_LENGTH:]

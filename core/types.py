@@ -1,9 +1,3 @@
-from typing import TypeAlias
-
-
-from datetime import datetime
-from tkinter import N
-from ijson.common import integer_or_decimal
 from pydantic import BaseModel
 
 class EmbedMedia(BaseModel):
