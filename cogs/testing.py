@@ -1,3 +1,10 @@
+import math
+from discord.emoji import Emoji
+
+
+from discord.emoji import Emoji
+
+
 from _io import BytesIO
 
 
@@ -6,7 +13,7 @@ from discord.file import File
 
 
 import os
-from typing import Any
+from typing import Any, Tuple
 
 
 from datetime import datetime
@@ -48,6 +55,19 @@ class Testing(Cog):
     async def test_message_length(self, ctx:Context, length:int):
 
         await ctx.message.reply("#"*length, mention_author = False)
+    
+    @command(name="test_get_emojis")
+    async def test_get_emojis(self, ctx:Context):
+
+        emoji_message = "Here's all the server's emojis :3"
+        server_emojis: Tuple[Emoji, ...] = ctx.guild.emojis[:30]
+        row_max: int = math.ceil(math.sqrt(len(server_emojis)))
+
+        for i, emoji in enumerate[Emoji](server_emojis):
+            if i % row_max == 0: emoji_message += "\n"
+            emoji_message += str(emoji)
+
+        await ctx.message.reply(emoji_message, mention_author = False)
 
 
     @command(name="test_content_chunking")
