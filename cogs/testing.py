@@ -1,28 +1,15 @@
-import math
-from discord.emoji import Emoji
-
-
-from discord.emoji import Emoji
-
-
-from _io import BytesIO
-
-
-from io import BytesIO
-from discord.file import File
-
-
-import os
+import json
+import os, math
 from typing import Any, Tuple
 
-
+from io import BytesIO
 from datetime import datetime
-
-from discord import NotFound, TextChannel, PartialMessageable, User, File
+from discord import NotFound, TextChannel, PartialMessageable, User, File, Emoji
 from discord.abc import MISSING, Messageable, PrivateChannel
 from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner
 
 import config
+from core import utils
 from core.constants import MAX_FILE_SIZE, MAX_MESSAGE_LENGTH
 from core.types import Message
 from logger import Logger
@@ -37,6 +24,52 @@ class Testing(Cog):
     def __init__(self, client: Bot):
         self.client = client
         self.logger = Logger()
+
+
+    @command(name="test_blacklisted")
+    async def test_blacklisted(self, ctx:Context):
+
+        blacklisted: list[Message] = []
+
+        # Loop through all archived channels
+        for channel_id in utils.get_archived_channels():
+            print(f"Starting {channel_id}")
+            for i, message in enumerate[Message](ArchivedChannelIterator(channel_id)):
+
+                if message.is_blacklisted():
+                    blacklisted.append(message)
+
+            print(f"Finished {channel_id}...")
+        
+        with open(".testing/blacklisted_messages.log", "wt") as blacklisted_messages:
+            blacklisted_messages.writelines([f"{message.author.name}: {message.content}\n" for message in blacklisted])
+        
+        await ctx.message.reply("Finished! Messages dumped to .testing", mention_author = False)
+
+
+    @command(name="test_big_filesize")
+    async def test_big_filesize(self, ctx:Context):
+
+        too_big: list[Message] = []
+
+        # Loop through all archived channels
+        for channel_id in utils.get_archived_channels():
+            print(f"Starting {channel_id}")
+            for i, message in enumerate[Message](ArchivedChannelIterator(channel_id)):
+
+                if len(message.attachments) == 0:
+                    continue
+                
+                for attachment in message.attachments:
+                    if attachment.is_too_big():
+                        too_big.append(message)
+
+            print(f"Finished {channel_id}...")
+        
+        with open(".testing/big_filesize.log", "wt") as blacklisted_messages:
+            blacklisted_messages.writelines([f"{message.author.name}: {message.id} - {str(message.attachments)}\n" for message in too_big])
+        
+        await ctx.message.reply("Finished! Messages dumped to .testing", mention_author = False)
 
 
     @command(name="test_file_size")
@@ -115,9 +148,13 @@ Sed maxime iure ea recusandae pariatur placeat inventore. Deleniti sed unde aper
 
         # Setup webhook manager
         manager: WebhookManager = await WebhookManager.new(output_channel, "Message cloning")
-       
+
+        # Message content
+        content: str = ctx.message.content.replace("!cloneme", "")
+        print(content)
+
         # Write messages
-        await manager.send(content="teeest :3", username=f"{ctx.author.display_name} V2", avatar_url=ctx.author.display_avatar.url)
+        await manager.send(content=content, username=f"{ctx.author.display_name} V2", avatar_url=ctx.author.display_avatar.url)
         
         # Cleanup
         await manager.cleanup()
