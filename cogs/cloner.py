@@ -52,6 +52,11 @@ class Cloner(Cog):
 
             if limit and i >= limit:
                 break
+            
+            # Ignore blacklisted messages
+            if message.is_blacklisted():
+                self.logger.info(f"Skipping message ID {message.id}: blacklisted contents")
+                continue
 
             # TODO: handle bots properly (embeds etc)
             if message.author.isBot:
@@ -74,8 +79,8 @@ class Cloner(Cog):
             files: list[File] = []
             for file in message.attachments:
 
-                if file.fileSizeBytes > MAX_FILE_SIZE:
-                    # TODO: Log to separate file
+                # Skip files above the upload limit
+                if file.is_too_big():
                     self.logger.error(f"File exceeds max size: {file.url}")
                     continue
 
@@ -99,6 +104,9 @@ class Cloner(Cog):
 
             # Process emojis in message text
             for emoji in message.inlineEmojis:
+                if emoji.name not in emoji_mapping.keys():
+                    continue
+
                 text_content = text_content.replace(
                     f":{emoji.name}:",
                     str(emoji_mapping[emoji.name])
