@@ -24,8 +24,8 @@ class WebhookManager:
         self.purpose: str = purpose
 
         # Rate limiting
-        self.delay = 0.5
-        self.min_delay = 0.25
+        self.delay = 1
+        self.min_delay = 0.7
         self.max_delay = 2.0
 
         self.backoff_factor = 1.3

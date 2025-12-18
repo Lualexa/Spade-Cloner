@@ -88,12 +88,11 @@ class Cloner(Cog):
                     fp=os.path.join(config.archive_directory, file.url),
                     filename=file.fileName
                 ))
-            
 
             # TODO: Potentially fallback to uploading avatars if the user isn"t found ?
-            avatar_url: str | None = user.avatar.url if user else None
-            display_name: str = user.display_name if user else message.author.nickname
-            user_name: str = user.name if user else message.author.name
+            avatar_url: str | None = user.avatar.url if user.name != "Deleted User" else None
+            display_name: str = user.display_name if user.name != "Deleted User" else message.author.nickname
+            user_name: str = user.name if user.name != "Deleted User" else message.author.name
             creation_time = datetime.strptime(
                 message.timestamp, "%Y-%m-%dT%H:%M:%S.%f%z"
             ).strftime("%d/%m/%Y %H:%M")

@@ -151,6 +151,10 @@ Sed maxime iure ea recusandae pariatur placeat inventore. Deleniti sed unde aper
 
         # Message content
         content: str = ctx.message.content.replace("!cloneme", "")
+
+        if not content:
+            content = "You didn't write anything after so... WAWA :3"
+
         print(content)
 
         # Write messages
