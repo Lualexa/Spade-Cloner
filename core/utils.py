@@ -21,3 +21,20 @@ def get_archived_channels() -> list[int]:
             channel_id += char
 
     return channels
+
+def get_image_type(path: str) -> str:
+    with open(path, "rb") as f:
+        header = f.read(12)
+
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    elif header.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    elif header[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif"
+    elif header.startswith(b"BM"):
+        return "bmp"
+    elif header[:4] == b"RIFF" and header[8:12] == b"WEBP":
+        return "webp"
+    else:
+        return "png" # and pray that discord handles it

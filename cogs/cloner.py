@@ -14,7 +14,7 @@ from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, 
 import config
 from core.constants import MAX_FILE_SIZE, MAX_MESSAGE_LENGTH
 from core.types import Message
-from core.utils import timestamp_to_datetime
+from core.utils import get_image_type, timestamp_to_datetime
 from logger import Logger
 
 from core.iterator import ArchivedChannelIterator
@@ -116,6 +116,9 @@ class Cloner(Cog):
                         return None
 
                     filename = path.replace('assets/', '')
+                    if "." not in filename[-4:]:
+                        filename = filename+get_image_type(filename)
+
 
                     # An invalid resource has the following:
                     # {"message":"Invalid resource \"https://example.com\""}
