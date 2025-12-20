@@ -1,3 +1,6 @@
+from discord.user import User
+
+
 import os
 from typing import Any, Tuple
 
@@ -26,9 +29,13 @@ class Cloner(Cog):
         self.logger = Logger()
 
 
-
     @command(name="clonehere")
-    async def clonehere(self, ctx:Context, channel_id: int, limit:int | None = None):
+    async def clonehere(self,
+        ctx:Context,
+        channel_id: int,
+        start_message_id: int | None = None,
+        limit:int | None = None
+    ):
 
         output_channel: Messageable = ctx.channel
 
@@ -48,8 +55,7 @@ class Cloner(Cog):
         manager: WebhookManager = await WebhookManager.new(channel=output_channel, purpose="Message cloning")
        
         # Write messages
-        # TODO: start_message_id parameter
-        for i, message in enumerate[Message](ArchivedChannelIterator(channel_id)):
+        for i, message in enumerate[Message](ArchivedChannelIterator(channel_id, start_message_id)):
 
             if limit and i >= limit:
                 break
@@ -57,10 +63,6 @@ class Cloner(Cog):
             # Ignore blacklisted messages
             if message.is_blacklisted():
                 self.logger.info(f"Skipping message ID {message.id}: blacklisted contents")
-                continue
-
-            # TODO: handle bots properly (embeds etc)
-            if message.author.isBot:
                 continue
 
             # TODO: handle message types properly
@@ -74,7 +76,11 @@ class Cloner(Cog):
                 try:
                     user = await self.client.fetch_user(user_id)
                 except NotFound as err:
-                    self.logger.debug(f"User {message.author.name} ({message.author.id}) not found")
+                    # Could be a webhook (?): last attempt at fetching a user (hardcoded)
+                    user = await self.hardcoded_webhook_author_fetch(user_id)
+
+                    if not user:
+                        self.logger.debug(f"User {message.author.name} ({message.author.id}) not found")
             
             # Handle files
             files: list[File] = []
@@ -91,6 +97,7 @@ class Cloner(Cog):
                 ))
             
             embeds: list[Embed] = []
+            has_embed_assets = False
             for embed in message.embeds:
 
                 new_embed: Embed = Embed(
@@ -102,12 +109,27 @@ class Cloner(Cog):
                 )
 
                 def get_embed_asset(path: str) -> str | None:
+                    # I've LITTERALY JUST learnt that this keyword exists.. after years of programming in python... wtf
+                    nonlocal has_embed_assets
+
                     if not path:
                         return None
 
                     filename = path.replace('assets/', '')
 
+                    # An invalid resource has the following:
+                    # {"message":"Invalid resource \"https://example.com\""}
+                    # This is quite possibly the dumbest way to check but it's for embed assets and it's fast
+                    # which are always gonna be images so it kinda works
+                    try:
+                        with open(file=os.path.join(config.archive_directory, path), mode="r", encoding="utf-8") as file:
+                            if file.read(2).strip() == '{"':
+                                return None
+                    except UnicodeDecodeError:
+                        pass # It fails on non text: good
+
                     # Add asset to files
+                    has_embed_assets = True
                     files.append(File(
                         fp=os.path.join(config.archive_directory, path),
                         filename=filename
@@ -117,7 +139,7 @@ class Cloner(Cog):
                     return f"attachment://{filename}"
 
 
-                if len(embed.images or [])  > 0:
+                if len(embed.images or []) > 0:
                     new_embed.set_image(
                         url=get_embed_asset(path=embed.images[0].url)
                     )
@@ -150,14 +172,16 @@ class Cloner(Cog):
                 embeds.append(new_embed)
 
             # TODO: Potentially fallback to uploading avatars if the user isn"t found ?
-            avatar_url: str | None = user.avatar.url if user.name != "Deleted User" else None
-            display_name: str = user.display_name if user.name != "Deleted User" else message.author.nickname
-            user_name: str = user.name if user.name != "Deleted User" else message.author.name
+            avatar_url: str | None = user.avatar.url if user and user.avatar else None
+            display_name: str = user.display_name if user and user.name != "Deleted User" else message.author.nickname
+            user_name: str = user.name if user and user.name != "Deleted User" else message.author.name
             creation_time = timestamp_to_datetime(message.timestamp).strftime("%d/%m/%Y %H:%M")
 
             formatted_username: str = f"{display_name if '♤' in display_name else f'♤ {display_name} ♤'}  ({user_name}) at {creation_time}"
 
             text_content: str = message.content
+            if has_embed_assets:
+                text_content += "\n-# ♤ Note: additional embed assets have been attached for preservation"
 
             # Process emojis in message text
             for emoji in message.inlineEmojis:
@@ -168,6 +192,9 @@ class Cloner(Cog):
                     f":{emoji.name}:",
                     str(emoji_mapping[emoji.name])
                 )
+            
+            # for file in files:
+            #     print("File: ", file.filename)
 
             # Chunk text content into multiple messages if it is too long
             while len(text_content) >= MAX_MESSAGE_LENGTH:
@@ -188,6 +215,17 @@ class Cloner(Cog):
         await ctx.message.reply("Finished :3", mention_author = False)
 
 
+    async def hardcoded_webhook_author_fetch(self, user_id: int) -> User | None:
+        match(user_id):
+            case 473230881549582346: # Mee6 webhook on the modlog channel
+                user_id = 159985870458322944
+            case _:
+                return None
+                
+        try:
+            return await self.client.fetch_user(user_id)
+        except NotFound as err:
+            return None
 
 
 async def setup(client: Bot):
