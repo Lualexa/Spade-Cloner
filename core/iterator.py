@@ -56,8 +56,14 @@ class ArchivedChannelIterator:
     def __iter__(self) -> Generator[Message, Any, None]:
         if not self.__channel_stream:
             raise NoArchiveChannelStream()
+
+        skip_to: int | None = self.start_message_id
         
-        for raw_message in ijson.items(self.__channel_stream, "messages.item"):
+        for raw_message in  ijson.items(self.__channel_stream, "messages.item"):
+            if skip_to and int(raw_message["id"]) != self.start_message_id:
+                continue
+            else: skip_to = None
+            
             yield Message(**raw_message)
         
         self.__cleanup()
