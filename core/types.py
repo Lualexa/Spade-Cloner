@@ -10,6 +10,11 @@ class EmbedMedia(BaseModel):
 class EmbedAuthor(BaseModel):
     name: str
     url: str | None = None
+    iconUrl: str | None = None
+
+class EmbedFooter(BaseModel):
+    text: str
+    iconUrl: str | None = None
 
 class EmbedField(BaseModel):
     name: str
@@ -66,6 +71,7 @@ class Embed(BaseModel):
     timestamp: str | None = None
     color: str | None = None
     author: EmbedAuthor | None = None
+    footer: EmbedFooter | None = None
     thumbnail: EmbedMedia | None = None
     video: EmbedMedia | None = None
     images: list[EmbedMedia] | None = None
@@ -87,6 +93,7 @@ class Message(BaseModel):
     reactions: list[Reaction]
     mentions: list[User]
     inlineEmojis: list[Emoji]
+
 
     def is_blacklisted(self) -> bool:
         msg = self.content.lower()

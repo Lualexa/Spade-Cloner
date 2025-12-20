@@ -4,13 +4,14 @@ from typing import Any, Tuple
 
 from datetime import datetime
 
-from discord import NotFound, TextChannel, PartialMessageable, User, File, Emoji
+from discord import Color, Embed, NotFound, TextChannel, PartialMessageable, User, File, Emoji
 from discord.abc import MISSING, Messageable, PrivateChannel
 from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner
 
 import config
 from core.constants import MAX_FILE_SIZE, MAX_MESSAGE_LENGTH
 from core.types import Message
+from core.utils import timestamp_to_datetime
 from logger import Logger
 
 from core.iterator import ArchivedChannelIterator
@@ -88,14 +89,71 @@ class Cloner(Cog):
                     fp=os.path.join(config.archive_directory, file.url),
                     filename=file.fileName
                 ))
+            
+            embeds: list[Embed] = []
+            for embed in message.embeds:
+
+                new_embed: Embed = Embed(
+                    title=embed.title,
+                    description=embed.description,
+                    url=embed.url,
+                    timestamp=timestamp_to_datetime(embed.timestamp) if embed.timestamp else None,
+                    color=Color.from_str(embed.color) if embed.color else None,
+                )
+
+                def get_embed_asset(path: str) -> str | None:
+                    if not path:
+                        return None
+
+                    filename = path.replace('assets/', '')
+
+                    # Add asset to files
+                    files.append(File(
+                        fp=os.path.join(config.archive_directory, path),
+                        filename=filename
+                    ))
+                    
+                    # Return attachment url
+                    return f"attachment://{filename}"
+
+
+                if len(embed.images or [])  > 0:
+                    new_embed.set_image(
+                        url=get_embed_asset(path=embed.images[0].url)
+                    )
+
+                if embed.thumbnail and embed.thumbnail.url:
+                    new_embed.set_thumbnail(
+                        url=get_embed_asset(path=embed.thumbnail.url)
+                    )
+
+                if embed.footer:
+                    new_embed.set_footer(
+                        text=embed.footer.text[:2048],
+                        icon_url=get_embed_asset(path=embed.footer.iconUrl) if embed.footer.iconUrl else None,
+                    )
+
+                if embed.author:
+                    new_embed.set_author(
+                        name=embed.author.name[:256],
+                        url=embed.author.url,
+                        icon_url=get_embed_asset(path=embed.author.iconUrl) if embed.author.iconUrl else None,
+                    )
+
+                for field in (embed.fields or []):
+                    new_embed.add_field(
+                        name=field.name,
+                        value=field.value,
+                        inline=field.isInline
+                    )
+
+                embeds.append(new_embed)
 
             # TODO: Potentially fallback to uploading avatars if the user isn"t found ?
             avatar_url: str | None = user.avatar.url if user.name != "Deleted User" else None
             display_name: str = user.display_name if user.name != "Deleted User" else message.author.nickname
             user_name: str = user.name if user.name != "Deleted User" else message.author.name
-            creation_time = datetime.strptime(
-                message.timestamp, "%Y-%m-%dT%H:%M:%S.%f%z"
-            ).strftime("%d/%m/%Y %H:%M")
+            creation_time = timestamp_to_datetime(message.timestamp).strftime("%d/%m/%Y %H:%M")
 
             formatted_username: str = f"{display_name if '♤' in display_name else f'♤ {display_name} ♤'}  ({user_name}) at {creation_time}"
 
@@ -121,6 +179,7 @@ class Cloner(Cog):
                 username=formatted_username,
                 avatar_url=avatar_url,
                 files=files,
+                embeds=embeds,
             )
         
         # Cleanup
