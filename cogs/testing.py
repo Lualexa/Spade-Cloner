@@ -3,7 +3,6 @@ import os, math
 from typing import Any, Tuple
 
 from io import BytesIO
-from datetime import datetime
 from discord import NotFound, TextChannel, PartialMessageable, User, File, Emoji
 from discord.abc import MISSING, Messageable, PrivateChannel
 from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner

@@ -1,7 +1,11 @@
+from datetime import datetime
 import os
 
 import config
 
+
+def timestamp_to_datetime(timestamp: str) -> datetime:
+    return datetime.strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%f%z")
 
 def get_archived_channels() -> list[int]:
     channels: list[int] = []
@@ -15,5 +19,5 @@ def get_archived_channels() -> list[int]:
                 channels.append(int(channel_id))
                 break
             channel_id += char
-            
+
     return channels
