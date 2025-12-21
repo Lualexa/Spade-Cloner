@@ -67,7 +67,7 @@ class WebhookManager:
         except HTTPException as e:
             if e.status == 429: # ratelimited
                 retry_after = getattr(e, "retry_after", 1)  # fallback to 1s
-                print(f"Webhook ratelimited, retrying after {retry_after} sec")
+                self.logger.warning(f"Webhook ratelimited, retrying after {retry_after} sec")
                 await asyncio.sleep(retry_after)
 
                 # increase delay after a 429
