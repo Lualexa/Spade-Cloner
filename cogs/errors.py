@@ -85,6 +85,9 @@ class GlobalErrorHandler(Cog):
     # ============= Archive ==============
     def ArchiveDirectoryNotFound(self, error):
         return "The archive directory wasn't set (Config file issues)"
+
+    def ArchiveLoadingFaied(self, error):
+        return "Some archive metadata failed to load.. :/"
     
     def NoArchiveChannelStream(self, error):
         return "Something went very wrong and the channel stream is null ??"
@@ -98,6 +101,8 @@ class GlobalErrorHandler(Cog):
     def ChannelNotArchived(self, error):
         return "This channel isn't in the archive (or maybe you sent the wrong ID ?)"
 
+    def ArchiveStatisticsError(self, error):
+        return "It finished but the statistics are corrupt for some reason"
 
 
 async def setup(bot: Bot):

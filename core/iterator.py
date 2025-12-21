@@ -11,6 +11,7 @@ from discord.utils import MISSING
 from discord import TextChannel, Webhook
 
 import config
+from core import utils
 from core.types import Message
 from logger import Logger
 
@@ -42,11 +43,17 @@ class IterStatsType(BaseModel):
     end_time:   datetime | None = None
 
     messages_skipped: int
-    messages_yielded: int
+    messages_processed: int
+    messages_blacklisted: int
 
 
 class ArchivedMessageIterator:
-    def __init__(self, channel_id: int, start_message_id: int | None = None, limit: int | None = None) -> None:
+    def __init__(self,
+        channel_id: int,
+        start_message_id: int | None = None,
+        limit: int | None = None,
+        remove_blacklisted: bool = True,
+    ) -> None:
         self.logger = Logger()
 
         if not config.archive_directory:
@@ -57,14 +64,16 @@ class ArchivedMessageIterator:
 
         # Params
         self.channel_id: int = channel_id
-        self.channel_name: str
-        self.exported_at: datetime
-        self.guild_id: int
-        self.guild_name: str
-
-
         self.start_message_id: int | None = start_message_id
         self.limit: int | None = limit
+        self.remove_blacklisted: bool = remove_blacklisted
+        
+        # Metadata
+        self.guild_id: int
+        self.guild_name: str
+        self.channel_name: str
+        self.channel_category: str
+        self.exported_at: datetime
 
         # Statistics
         self.statistics: IterStatsType
@@ -98,13 +107,17 @@ class ArchivedMessageIterator:
             elif prefix == "channel.name" and event == "string":
                 self.channel_name = value
 
+            elif prefix == "channel.category" and event == "string":
+                self.channel_category = value
+
             elif prefix == "exportedAt" and event == "string":
-                self.exported_at = value  # parse later if you want
+                self.exported_at = datetime.fromisoformat(value.split(".")[0])
         
+        # Rewing file pointer for iteration :3
+        self.__channel_stream.seek(0)
+
         if not self.channel_name or not self.guild_id or not self.guild_name or not self.exported_at:
             raise ArchiveLoadingFaied()
-
-
 
 
     def __iter__(self) -> Generator[Message, Any, None]:
@@ -115,22 +128,31 @@ class ArchivedMessageIterator:
             start_time=datetime.now(),
             end_time=None,
             messages_skipped=0,
-            messages_yielded=0,
+            messages_processed=0,
+            messages_blacklisted=0,
         )
 
         skip_to: int | None = self.start_message_id
         
         try:
             for raw_message in ijson.items(self.__channel_stream, "messages.item"):
-                if self.limit and self.statistics.messages_yielded >= self.limit:
+                if self.limit and self.statistics.messages_processed >= self.limit:
                     break
                 if skip_to and int(raw_message["id"]) != self.start_message_id:
                     self.statistics.messages_skipped += 1
                     continue
                 else: skip_to = None
                 
-                self.statistics.messages_yielded += 1
-                yield Message(**raw_message)
+                message = Message(**raw_message)
+                self.statistics.messages_processed += 1
+
+                # Ignore blacklisted messages
+                if self.remove_blacklisted and message.is_blacklisted():
+                    self.logger.info(f"Skipping message ID {message.id}: blacklisted contents")
+                    self.statistics.messages_blacklisted += 1
+                    continue
+
+                yield message
         finally:
             self.statistics.end_time = datetime.now()
             self.__cleanup()
