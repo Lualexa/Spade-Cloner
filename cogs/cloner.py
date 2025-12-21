@@ -5,7 +5,7 @@ import os
 from typing import Any, Tuple
 
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from discord import Color, Embed, NotFound, TextChannel, PartialMessageable, User, File, Emoji
 from discord.abc import MISSING, Messageable, PrivateChannel
@@ -17,7 +17,7 @@ from core.types import Message
 from core.utils import get_image_type, timestamp_to_datetime
 from logger import Logger
 
-from core.iterator import ArchivedChannelIterator
+from core.iterator import ArchiveStatisticsError, ArchivedMessageIterator, IterStatsType
 from core.webhooks import WebhookManager
 
 logger = Logger()
@@ -51,19 +51,14 @@ class Cloner(Cog):
             list(ctx.guild.emojis)
         ))
 
+        # Setup archived message iterator
+        message_iterator: ArchivedMessageIterator = ArchivedMessageIterator(channel_id, start_message_id, limit, remove_blacklisted=True)
+
         # Setup webhook manager
         manager: WebhookManager = await WebhookManager.new(channel=output_channel, purpose="Message cloning")
-       
-        # Write messages
-        for i, message in enumerate[Message](ArchivedChannelIterator(channel_id, start_message_id)):
 
-            if limit and i >= limit:
-                break
-            
-            # Ignore blacklisted messages
-            if message.is_blacklisted():
-                self.logger.info(f"Skipping message ID {message.id}: blacklisted contents")
-                continue
+        # Write messages
+        for message in message_iterator:
 
             # TODO: handle message types properly
             if message.type != "Default":
@@ -116,8 +111,8 @@ class Cloner(Cog):
                         return None
 
                     filename = path.replace('assets/', '')
-                    if "." not in filename[-4:]:
-                        filename = filename+get_image_type(filename)
+                    if "." not in filename[-5:]: # if it does not have an extension
+                        filename = filename+get_image_type(os.path.join(config.archive_directory, path))
 
 
                     # An invalid resource has the following:
@@ -215,7 +210,63 @@ class Cloner(Cog):
         # Cleanup
         await manager.cleanup()
 
-        await ctx.message.reply("Finished :3", mention_author = False)
+
+        
+
+        stats: IterStatsType = message_iterator.statistics
+        if not stats.start_time or not stats.end_time:
+            self.logger.error(f"Statistics missing start and end times: \n{stats}")
+            raise ArchiveStatisticsError()
+        
+
+        # Prepare summary embed
+        path_header: str = f"{message_iterator.guild_name} / "
+        if message_iterator.channel_category:
+            path_header += f"{message_iterator.channel_category} / "
+        path_header += f"#{message_iterator.channel_name}"
+
+        message_header: str
+        if stats.messages_processed == 0:
+            message_header = f"Failed to find message ID:{start_message_id} in #{message_iterator.channel_name}"
+        elif start_message_id:
+            message_header = f"After message ID:{start_message_id} / Skipped message(s): {stats.messages_skipped}"
+        else:
+            message_header = "Cloned all messages in channel"
+
+        finish_embed: Embed
+        if stats.messages_processed == 0:
+            finish_embed = Embed(
+                title=f"Message not found.. you sure this is the right channel ;3 ?",
+                color=Color.from_str("#ff2626"),
+            )
+
+            finish_embed.set_author(name=path_header)
+            finish_embed.add_field(name="", value=message_header, inline=False)
+
+        else:
+            finish_embed = Embed(
+                title=f"",
+                color=Color.from_str("#00b0e1"),
+            )
+
+            finish_embed.set_author(name=path_header)
+
+            elapsed_time: timedelta = stats.end_time - stats.start_time
+            msgs_per_sec: float = round(stats.messages_processed/elapsed_time.seconds, 2)
+            cloned_messages: str = f"{stats.messages_processed}"
+            if stats.messages_blacklisted > 0:
+                cloned_messages += f" ({stats.messages_blacklisted}) blacklisted"
+
+            finish_embed.add_field(name="", value=message_header, inline=False)
+            finish_embed.add_field(name="Cloned message(s)", value=cloned_messages, inline=True)
+            finish_embed.add_field(name="Elapsed time", value=f"{str(elapsed_time)[:-7]} ({msgs_per_sec} msgs/s)", inline=True)
+
+            finish_embed.add_field(name="", value="", inline=False)
+            finish_embed.add_field(name="", value=f"Started cloning on <t:{int(stats.start_time.timestamp())}:f>", inline=True)
+
+        # finish_embed.set_footer(text=f"♤ Bot by Suppy :3")
+
+        await ctx.message.reply(embed=finish_embed, mention_author = False)
 
 
     async def hardcoded_webhook_author_fetch(self, user_id: int) -> User | None:
