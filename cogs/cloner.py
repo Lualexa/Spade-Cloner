@@ -58,6 +58,9 @@ class Cloner(Cog):
         # Setup webhook manager
         manager: WebhookManager = await WebhookManager.new(channel=output_channel, purpose="Message cloning")
 
+        # Delete command msg
+        await ctx.message.delete()
+
         # Write messages
         for message in message_iterator:
 
@@ -172,17 +175,35 @@ class Cloner(Cog):
 
             # TODO: Potentially fallback to uploading avatars if the user isn"t found ?
             avatar_url: str | None = user.avatar.url if user and user.avatar else None
-            display_name: str = user.display_name if user and user.name != "Deleted User" else message.author.nickname
-            user_name: str = user.name if user and user.name != "Deleted User" else message.author.name
-            creation_time = timestamp_to_datetime(message.timestamp).strftime("%d/%m/%Y %H:%M")
+            user_exists: bool | None = user and user.name != "Deleted User" and not user.bot
 
 
-            formatted_username: str
-            if user and user.name != "Deleted User" and not user.bot:
-                formatted_username = f"{display_name if '♤' in display_name else f'♤ {display_name} ♤'}  ({user_name}) at {creation_time}"
-            else:
-                formatted_username = f"{display_name} at {creation_time}"
+            def format_username_spades(name:str):
+                return name if '♤' in name else f'♤ {name} ♤'
+            
+            def format_display_and_username():
+                return f"{display_name}  ({user_name})"
+            
+            def format_username_only():
+                return f"{user_name}"
 
+            def format_username_params() -> tuple[str, str, str]:
+                display_name: str = format_username_spades(user.display_name) if user_exists else message.author.nickname
+                user_name: str =            user.name if user_exists else message.author.name
+                creation_time = timestamp_to_datetime(message.timestamp).strftime("%d/%m/%Y %H:%M")
+                return display_name, user_name, creation_time
+
+            display_name, user_name, creation_time = format_username_params()
+            formatted_username: str = format_username_only()
+            if user_exists:
+                if len(format_display_and_username()) < 60:
+                    formatted_username = format_display_and_username()
+                elif len(formatted_username) == len(formatted_username[:53]):
+                    formatted_username = format_username_spades(formatted_username[:53])
+                else:
+                    formatted_username = format_username_spades(formatted_username[:53])+"..."
+            
+            webhook_username = f"{formatted_username} at {creation_time}"
 
             text_content: str = message.content
             if has_embed_assets:
@@ -197,18 +218,15 @@ class Cloner(Cog):
                     f":{emoji.name}:",
                     str(emoji_mapping[emoji.name])
                 )
-            
-            # for file in files:
-            #     print("File: ", file.filename)
 
             # Chunk text content into multiple messages if it is too long
             while len(text_content) >= MAX_MESSAGE_LENGTH:
-                await manager.send(content=text_content[:MAX_MESSAGE_LENGTH], username=formatted_username, avatar_url=avatar_url)
+                await manager.send(content=text_content[:MAX_MESSAGE_LENGTH], username=webhook_username, avatar_url=avatar_url)
                 text_content = text_content[MAX_MESSAGE_LENGTH:]
 
             await manager.send(
                 content=text_content,
-                username=formatted_username,
+                username=webhook_username,
                 avatar_url=avatar_url,
                 files=files,
                 embeds=embeds,
@@ -217,8 +235,6 @@ class Cloner(Cog):
         # Cleanup
         await manager.cleanup()
 
-
-        
 
         stats: IterStatsType = message_iterator.statistics
         if not stats.start_time or not stats.end_time:
@@ -273,7 +289,7 @@ class Cloner(Cog):
 
         # finish_embed.set_footer(text=f"♤ Bot by Suppy :3")
 
-        await ctx.message.reply(embed=finish_embed, mention_author = False)
+        await ctx.message.channel.send(embed=finish_embed)
 
 
     async def hardcoded_webhook_author_fetch(self, user_id: int) -> User | None:
