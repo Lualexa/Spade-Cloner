@@ -175,7 +175,13 @@ class Cloner(Cog):
             user_name: str = user.name if user and user.name != "Deleted User" else message.author.name
             creation_time = timestamp_to_datetime(message.timestamp).strftime("%d/%m/%Y %H:%M")
 
-            formatted_username: str = f"{display_name if '♤' in display_name else f'♤ {display_name} ♤'}  ({user_name}) at {creation_time}"
+
+            formatted_username: str
+            if user and user.name != "Deleted User" and not user.bot:
+                formatted_username = f"{display_name if '♤' in display_name else f'♤ {display_name} ♤'}  ({user_name}) at {creation_time}"
+            else:
+                formatted_username = f"{display_name} at {creation_time}"
+
 
             text_content: str = message.content
             if has_embed_assets:
@@ -255,10 +261,10 @@ class Cloner(Cog):
             msgs_per_sec: float = round(stats.messages_processed/elapsed_time.seconds, 2)
             cloned_messages: str = f"{stats.messages_processed}"
             if stats.messages_blacklisted > 0:
-                cloned_messages += f" ({stats.messages_blacklisted}) blacklisted"
+                cloned_messages += f" ({stats.messages_blacklisted} blacklisted)"
 
             finish_embed.add_field(name="", value=message_header, inline=False)
-            finish_embed.add_field(name="Cloned message(s)", value=cloned_messages, inline=True)
+            finish_embed.add_field(name="Processed message(s)", value=cloned_messages, inline=True)
             finish_embed.add_field(name="Elapsed time", value=f"{str(elapsed_time)[:-7]} ({msgs_per_sec} msgs/s)", inline=True)
 
             finish_embed.add_field(name="", value="", inline=False)
