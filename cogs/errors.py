@@ -64,7 +64,7 @@ class GlobalErrorHandler(Cog):
         return f"I can't find this message.. `{error.argument}`"
 
     def MaxConcurrencyReached(self, error):
-        return f"I'm already doing that.. hold on ;-;"
+        return f"I'm already doing something.. hold on ;-;"
 
     def NotOwner(self, error):
         return "no"

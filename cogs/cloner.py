@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from discord import Color, Embed, NotFound, TextChannel, PartialMessageable, User, File, Emoji
 from discord.abc import MISSING, Messageable, PrivateChannel
-from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner
+from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner, max_concurrency
 
 import config
 from core.constants import MAX_FILE_SIZE, MAX_MESSAGE_LENGTH
@@ -28,8 +28,9 @@ class Cloner(Cog):
         self.client = client
         self.logger = Logger()
 
-
+    @is_owner()
     @command(name="clonehere")
+    @max_concurrency(1)
     async def clonehere(self,
         ctx:Context,
         channel_id: int,
