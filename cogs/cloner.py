@@ -253,7 +253,10 @@ class Cloner(Cog):
 
         message_header: str
         if stats.messages_processed == 0:
-            message_header = f"Failed to find message ID:{start_message_id} in #{message_iterator.channel_name}"
+            if not start_message_id:
+                message_header = f"The channel #{message_iterator.channel_name} has no archived messages"
+            else:
+                message_header = f"Failed to find message ID:{start_message_id} in #{message_iterator.channel_name}"
         elif start_message_id:
             message_header = f"After message ID:{start_message_id} / Skipped message(s): {stats.messages_skipped}"
         else:
@@ -261,8 +264,14 @@ class Cloner(Cog):
 
         finish_embed: Embed
         if stats.messages_processed == 0:
+            error_title:str
+            if not start_message_id:
+                error_title = "No messages found... I think it's just an empty channel :o"
+            else:
+                error_title = "Message not found.. you sure this is the right channel ;3 ?"
+            
             finish_embed = Embed(
-                title=f"Message not found.. you sure this is the right channel ;3 ?",
+                title=error_title,
                 color=Color.from_str("#ff2626"),
             )
 
