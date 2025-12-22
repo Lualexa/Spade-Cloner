@@ -5,7 +5,11 @@ import config
 
 
 def timestamp_to_datetime(timestamp: str) -> datetime:
-    return datetime.strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%f%z")
+    try:
+        return datetime.strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%f%z")
+    except ValueError:
+        return datetime.fromisoformat(timestamp)
+
 
 def get_archived_channels() -> list[int]:
     channels: list[int] = []

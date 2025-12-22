@@ -98,6 +98,9 @@ class Cloner(Cog):
             embeds: list[Embed] = []
             has_embed_assets = False
             for embed in message.embeds:
+                embed.description = embed.description or "_ _"
+                if not embed.title and not embed.description:
+                    continue
 
                 new_embed: Embed = Embed(
                     title=embed.title,
