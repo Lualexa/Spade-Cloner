@@ -7,7 +7,7 @@ from typing import Any, Tuple
 
 from datetime import datetime, timedelta
 
-from discord import Color, Embed, NotFound, TextChannel, PartialMessageable, User, File, Emoji
+from discord import Color, DiscordException, DiscordServerError, Embed, NotFound, TextChannel, PartialMessageable, User, File, Emoji
 from discord.abc import MISSING, Messageable, PrivateChannel
 from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner, max_concurrency
 
@@ -21,6 +21,8 @@ from core.iterator import ArchiveStatisticsError, ArchivedMessageIterator, IterS
 from core.webhooks import WebhookManager
 
 logger = Logger()
+
+DELETED_USER_ID = 456226577798135808
 
 class Cloner(Cog):
 
@@ -70,11 +72,11 @@ class Cloner(Cog):
 
             # Get user (fetch user if not found)
             user_id: int = message.author.id
-            user: User | None = self.client.get_user(user_id)
-            if not user:
+            user: User | None = self.client.get_user(user_id) if user_id != DELETED_USER_ID else None
+            if not user and user_id != DELETED_USER_ID:
                 try:
                     user = await self.client.fetch_user(user_id)
-                except NotFound as err:
+                except NotFound or DiscordServerError as err:
                     # Could be a webhook (?): last attempt at fetching a user (hardcoded)
                     user = await self.hardcoded_webhook_author_fetch(user_id)
 
@@ -313,7 +315,7 @@ class Cloner(Cog):
                 
         try:
             return await self.client.fetch_user(user_id)
-        except NotFound as err:
+        except NotFound or DiscordServerError as err:
             return None
 
 

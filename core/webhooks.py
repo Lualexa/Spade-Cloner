@@ -24,7 +24,7 @@ class WebhookManager:
         self.purpose: str = purpose
 
         # Rate limiting
-        self.message_delay = 1.15
+        self.message_delay = 1.1
         self.file_delay = 1.5
 
     # Webhook manager factory
