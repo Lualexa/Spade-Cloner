@@ -24,13 +24,8 @@ class WebhookManager:
         self.purpose: str = purpose
 
         # Rate limiting
-        self.delay = 1
-        self.min_delay = 0.7
-        self.max_delay = 2.0
-
-        self.backoff_factor = 1.3
-        self.recovery_factor = 0.97
-
+        self.message_delay = 1.15
+        self.file_delay = 1.5
 
     # Webhook manager factory
     @classmethod
@@ -52,32 +47,16 @@ class WebhookManager:
         if not self.webhook:
             raise NoWebhook()
 
-        try:
+        async with self._lock:
             await self.webhook.send(
                 content=content or MISSING,
                 username=username or MISSING,
                 avatar_url=avatar_url,
                 files=files or MISSING,
-                embeds=embeds or MISSING
+                embeds=embeds or MISSING,
             )
-            
-            # Slightly shorten delay after successful sends
-            self.delay = max(self.min_delay, self.delay * self.recovery_factor)
 
-        except HTTPException as e:
-            if e.status == 429: # ratelimited
-                retry_after = getattr(e, "retry_after", 1)  # fallback to 1s
-                self.logger.warning(f"Webhook ratelimited, retrying after {retry_after} sec")
-                await asyncio.sleep(retry_after)
-
-                # increase delay after a 429
-                self.delay = min(self.max_delay, self.delay * self.backoff_factor)
-            
-            else:
-                # different http error
-                raise e
-
-        await asyncio.sleep(self.delay)
+            await asyncio.sleep(self.message_delay if not files else self.file_delay)
 
 
     async def get_webhook(self) -> Webhook:
