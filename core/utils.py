@@ -27,8 +27,12 @@ def get_archived_channels() -> list[int]:
     return channels
 
 def get_image_type(path: str) -> str:
-    with open(path, "rb") as f:
-        header = f.read(12)
+    try:
+        with open(path, "rb") as f:
+            header = f.read(12)
+    except FileNotFoundError:
+        return ""
+
 
     if header.startswith(b"\x89PNG\r\n\x1a\n"):
         return "png"
