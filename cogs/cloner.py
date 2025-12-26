@@ -1,3 +1,4 @@
+from operator import indexOf
 from discord.user import User
 
 
@@ -69,6 +70,8 @@ class Cloner(Cog):
             # TODO: handle message types properly
             if message.type != "Default":
                 continue
+            if not message.content and not message.attachments and not message.embeds:
+                continue
 
             # Get user (fetch user if not found)
             user_id: int = message.author.id
@@ -76,7 +79,7 @@ class Cloner(Cog):
             if not user and user_id != DELETED_USER_ID:
                 try:
                     user = await self.client.fetch_user(user_id)
-                except NotFound or DiscordServerError as err:
+                except (NotFound, DiscordServerError) as err:
                     # Could be a webhook (?): last attempt at fetching a user (hardcoded)
                     user = await self.hardcoded_webhook_author_fetch(user_id)
 
@@ -89,20 +92,25 @@ class Cloner(Cog):
 
                 # Skip files above the upload limit
                 if file.is_too_big():
+                    message.attachments.remove(file)
                     self.logger.error(f"File exceeds max size: {file.url}")
                     continue
 
-                files.append(File(
-                    fp=os.path.join(config.archive_directory, file.url),
-                    filename=file.fileName
-                ))
+                try:
+                    files.append(File(
+                        fp=os.path.join(config.archive_directory, file.url),
+                        filename=file.fileName
+                    ))
+                except FileNotFoundError:
+                    self.logger.error(f"File not found {os.path.join(config.archive_directory, file.url)}")
+                    pass
             
             embeds: list[Embed] = []
+            embed_asset_count: int = 0
             has_embed_assets = False
+            has_missing_embed_assets = False
             for embed in message.embeds:
                 embed.description = embed.description or "_ _"
-                if not embed.title and not embed.description:
-                    continue
 
                 new_embed: Embed = Embed(
                     title=embed.title,
@@ -114,14 +122,17 @@ class Cloner(Cog):
 
                 def get_embed_asset(path: str) -> str | None:
                     # I've LITTERALY JUST learnt that this keyword exists.. after years of programming in python... wtf
-                    nonlocal has_embed_assets
+                    nonlocal embed_asset_count, has_embed_assets, has_missing_embed_assets
 
                     if not path:
                         return None
+                    
+                    embed_asset_count += 1
 
                     filename = path.replace('assets/', '')
+                    path = os.path.join(config.archive_directory, path)
                     if "." not in filename[-5:]: # if it does not have an extension
-                        filename = filename+get_image_type(os.path.join(config.archive_directory, path))
+                        filename = filename+get_image_type(path)
 
 
                     # An invalid resource has the following:
@@ -129,18 +140,28 @@ class Cloner(Cog):
                     # This is quite possibly the dumbest way to check but it's for embed assets and it's fast
                     # which are always gonna be images so it kinda works
                     try:
-                        with open(file=os.path.join(config.archive_directory, path), mode="r", encoding="utf-8") as file:
+                        if os.path.getsize(path) > MAX_FILE_SIZE:
+                            has_missing_embed_assets = True
+                            return None
+
+                        with open(file=path, mode="r", encoding="utf-8") as file:
                             if file.read(2).strip() == '{"':
+                                has_missing_embed_assets = True
                                 return None
-                    except UnicodeDecodeError:
-                        pass # It fails on non text: good
+                    except (UnicodeDecodeError, FileNotFoundError):
+                        pass # It fails on non text: good ..or.. it cant open the file: bad..but okay
 
                     # Add asset to files
                     has_embed_assets = True
-                    files.append(File(
-                        fp=os.path.join(config.archive_directory, path),
-                        filename=filename
-                    ))
+                    try:
+                        files.append(File(
+                            fp=path,
+                            filename=filename
+                        ))
+                    except FileNotFoundError:
+                        self.logger.error(f"File not found {path}")
+                        has_missing_embed_assets = True
+                        return None
                     
                     # Return attachment url
                     return f"attachment://{filename}"
@@ -178,6 +199,10 @@ class Cloner(Cog):
 
                 embeds.append(new_embed)
 
+            # Skip message if the sole content was an unavailable file
+            if not message.content and not embeds and not files:
+                continue
+
             # TODO: Potentially fallback to uploading avatars if the user isn"t found ?
             avatar_url: str | None = user.avatar.url if user and user.avatar else None
             user_exists: bool | None = user and user.name != "Deleted User" and not user.bot
@@ -211,8 +236,10 @@ class Cloner(Cog):
             webhook_username = f"{formatted_username} at {creation_time}"
 
             text_content: str = message.content
-            if has_embed_assets:
+            if has_embed_assets and len(files)-len(message.attachments) == embed_asset_count:
                 text_content += "\n-# ♤ Note: additional embed assets have been attached for preservation"
+            if has_missing_embed_assets:
+                text_content += "\n-# ♤ Note: some embed assets may be missing due to archive failure or big filesize"
 
             # Process emojis in message text
             for emoji in message.inlineEmojis:
@@ -315,7 +342,7 @@ class Cloner(Cog):
                 
         try:
             return await self.client.fetch_user(user_id)
-        except NotFound or DiscordServerError as err:
+        except (NotFound, DiscordServerError) as err:
             return None
 
 
