@@ -15,7 +15,7 @@ from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, 
 import config
 from core.constants import MAX_FILE_SIZE, MAX_MESSAGE_LENGTH
 from core.types import Message
-from core.utils import get_image_type, timestamp_to_datetime
+from core.utils import get_image_type, timestamp_to_datetime, wrap_url
 from logger import Logger
 
 from core.iterator import ArchiveStatisticsError, ArchivedMessageIterator, IterStatsType
@@ -109,63 +109,67 @@ class Cloner(Cog):
             embed_asset_count: int = 0
             has_embed_assets = False
             has_missing_embed_assets = False
+
+            def get_embed_asset(path: str, override_count: bool = False) -> str | None:
+                # I've LITTERALY JUST learnt that this keyword exists.. after years of programming in python... wtf
+                nonlocal embed_asset_count, has_embed_assets, has_missing_embed_assets
+
+                if not path:
+                    return None
+                
+                if not override_count:
+                    embed_asset_count += 1
+
+                filename = path.replace('assets/', '')
+                path = os.path.join(config.archive_directory, path)
+                if "." not in filename[-5:]: # if it does not have an extension
+                    filename = filename+get_image_type(path)
+
+
+                # An invalid resource has the following:
+                # {"message":"Invalid resource \"https://example.com\""}
+                # This is quite possibly the dumbest way to check but it's for embed assets and it's fast
+                # which are always gonna be images so it kinda works
+                try:
+                    if os.path.getsize(path) > MAX_FILE_SIZE:
+                        has_missing_embed_assets = True
+                        return None
+
+                    with open(file=path, mode="r", encoding="utf-8") as file:
+                        if file.read(2).strip() == '{"':
+                            has_missing_embed_assets = True
+                            return None
+                except (UnicodeDecodeError, FileNotFoundError):
+                    pass # It fails on non text: good ..or.. it cant open the file: bad..but okay
+
+                # Add asset to files
+                has_embed_assets = True
+                try:
+                    files.append(File(
+                        fp=path,
+                        filename=filename
+                    ))
+                except FileNotFoundError:
+                    self.logger.error(f"File not found {path}")
+                    has_missing_embed_assets = True
+                    return None
+                
+                # Return attachment url
+                return f"attachment://{filename}"
+
             for embed in message.embeds:
-                embed.description = embed.description or "_ _"
+                # Extract thumbnail out of embed if it is the only content
+                if embed.thumbnail and not embed.title and not embed.description and not embed.fields:
+                    get_embed_asset(path=embed.thumbnail.url, override_count=True)
+                    continue
 
                 new_embed: Embed = Embed(
                     title=embed.title,
-                    description=embed.description,
+                    description=embed.description or "_ _",
                     url=embed.url,
                     timestamp=timestamp_to_datetime(embed.timestamp) if embed.timestamp else None,
                     color=Color.from_str(embed.color) if embed.color else None,
                 )
-
-                def get_embed_asset(path: str) -> str | None:
-                    # I've LITTERALY JUST learnt that this keyword exists.. after years of programming in python... wtf
-                    nonlocal embed_asset_count, has_embed_assets, has_missing_embed_assets
-
-                    if not path:
-                        return None
-                    
-                    embed_asset_count += 1
-
-                    filename = path.replace('assets/', '')
-                    path = os.path.join(config.archive_directory, path)
-                    if "." not in filename[-5:]: # if it does not have an extension
-                        filename = filename+get_image_type(path)
-
-
-                    # An invalid resource has the following:
-                    # {"message":"Invalid resource \"https://example.com\""}
-                    # This is quite possibly the dumbest way to check but it's for embed assets and it's fast
-                    # which are always gonna be images so it kinda works
-                    try:
-                        if os.path.getsize(path) > MAX_FILE_SIZE:
-                            has_missing_embed_assets = True
-                            return None
-
-                        with open(file=path, mode="r", encoding="utf-8") as file:
-                            if file.read(2).strip() == '{"':
-                                has_missing_embed_assets = True
-                                return None
-                    except (UnicodeDecodeError, FileNotFoundError):
-                        pass # It fails on non text: good ..or.. it cant open the file: bad..but okay
-
-                    # Add asset to files
-                    has_embed_assets = True
-                    try:
-                        files.append(File(
-                            fp=path,
-                            filename=filename
-                        ))
-                    except FileNotFoundError:
-                        self.logger.error(f"File not found {path}")
-                        has_missing_embed_assets = True
-                        return None
-                    
-                    # Return attachment url
-                    return f"attachment://{filename}"
-
 
                 if len(embed.images or []) > 0:
                     new_embed.set_image(
@@ -250,6 +254,9 @@ class Cloner(Cog):
                     f":{emoji.name}:",
                     str(emoji_mapping[emoji.name])
                 )
+            
+            # Wrap urls to prevent discord from rescanning
+            text_content = wrap_url(text_content)
 
             # Chunk text content into multiple messages if it is too long
             while len(text_content) >= MAX_MESSAGE_LENGTH:

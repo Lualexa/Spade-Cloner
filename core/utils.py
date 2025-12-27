@@ -1,7 +1,9 @@
 from datetime import datetime
 import os
-
+import re
 import config
+
+URL_WRAP_REGEX = re.compile(r"(https?://[^\s<>]+)")
 
 
 def timestamp_to_datetime(timestamp: str) -> datetime:
@@ -46,3 +48,7 @@ def get_image_type(path: str) -> str:
         return "webp"
     else:
         return "png" # and pray that discord handles it
+
+
+def wrap_url(text: str) -> str:
+    return URL_WRAP_REGEX.sub(r"<\1>", text)
