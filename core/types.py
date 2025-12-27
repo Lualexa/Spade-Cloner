@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from blacklist.terms import blacklisted
+from blacklist.terms import blacklisted, blacklisted_usernames
 from core.constants import MAX_FILE_SIZE
 
 class EmbedMedia(BaseModel):
@@ -96,7 +96,11 @@ class Message(BaseModel):
 
 
     def is_blacklisted(self) -> bool:
+        username = self.author.name
         msg = self.content.lower()
+        for name in blacklisted_usernames:
+            if name in username:
+                return True
 
         if not msg or len(msg) < 4:
             return False
