@@ -8,7 +8,7 @@ from typing import Any, Tuple
 
 from datetime import datetime, timedelta
 
-from discord import Color, DiscordException, DiscordServerError, Embed, NotFound, TextChannel, PartialMessageable, User, File, Emoji
+from discord import Color, DiscordException, DiscordServerError, Embed, HTTPException, NotFound, TextChannel, PartialMessageable, User, File, Emoji
 from discord.abc import MISSING, Messageable, PrivateChannel
 from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner, max_concurrency
 
@@ -262,14 +262,16 @@ class Cloner(Cog):
             while len(text_content) >= MAX_MESSAGE_LENGTH:
                 await manager.send(content=text_content[:MAX_MESSAGE_LENGTH], username=webhook_username, avatar_url=avatar_url)
                 text_content = text_content[MAX_MESSAGE_LENGTH:]
-
-            await manager.send(
-                content=text_content,
-                username=webhook_username,
-                avatar_url=avatar_url,
-                files=files,
-                embeds=embeds,
-            )
+            try:
+                await manager.send(
+                    content=text_content,
+                    username=webhook_username,
+                    avatar_url=avatar_url,
+                    files=files,
+                    embeds=embeds,
+                )
+            except HTTPException as err:
+                self.logger.error(err)
         
         # Cleanup
         await manager.cleanup()
