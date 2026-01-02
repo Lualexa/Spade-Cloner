@@ -8,7 +8,7 @@ from typing import Any, Tuple
 
 from datetime import datetime, timedelta
 
-from discord import Color, DiscordException, DiscordServerError, Embed, HTTPException, NotFound, TextChannel, PartialMessageable, User, File, Emoji
+from discord import Color, DiscordException, DiscordServerError, Embed, HTTPException, NotFound, TextChannel, PartialMessageable, User, File, Emoji, VoiceChannel
 from discord.abc import MISSING, Messageable, PrivateChannel
 from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, Context, command, is_owner, max_concurrency
 
@@ -46,7 +46,7 @@ class Cloner(Cog):
         # Is channel valid
         if output_channel is None or isinstance(output_channel, PrivateChannel) or isinstance(output_channel, PartialMessageable):
             raise ChannelNotFound(output_channel.id)
-        if not isinstance(output_channel, TextChannel):
+        if not isinstance(output_channel, TextChannel) and not isinstance(output_channel, VoiceChannel):
             raise ChannelNotReadable(output_channel)
 
         # Get guild emojis

@@ -1,3 +1,6 @@
+from discord.channel import TextChannel, VoiceChannel
+
+
 from typing_extensions import Self
 
 
@@ -5,7 +8,7 @@ import asyncio, discord
 from discord.errors import HTTPException
 from typing import List, Sequence
 from discord.utils import MISSING
-from discord import TextChannel, Webhook
+from discord import TextChannel, VoiceChannel, Webhook
 
 from logger import Logger
 
@@ -14,22 +17,22 @@ class NoWebhook(Exception):
 
 class WebhookManager:
 
-    def __init__(self, channel:TextChannel, purpose: str) -> None:
+    def __init__(self, channel:TextChannel | VoiceChannel, purpose: str) -> None:
         self._lock = asyncio.Lock()
         self.logger = Logger()
 
         # Webhook
-        self.channel: TextChannel = channel
+        self.channel: TextChannel | VoiceChannel = channel
         self.webhook: Webhook | None
         self.purpose: str = purpose
 
         # Rate limiting
-        self.message_delay = 1.1
-        self.file_delay = 1.5
+        self.message_delay = 1.4
+        self.file_delay = 3
 
     # Webhook manager factory
     @classmethod
-    async def new(cls, channel:TextChannel, purpose: str) -> Self:
+    async def new(cls, channel:TextChannel | VoiceChannel, purpose: str) -> Self:
         self = cls(channel, purpose)
         self.webhook = None
         self.webhook = await self.get_webhook()
