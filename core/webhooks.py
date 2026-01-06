@@ -51,13 +51,21 @@ class WebhookManager:
             raise NoWebhook()
 
         async with self._lock:
-            await self.webhook.send(
-                content=content or MISSING,
-                username=username or MISSING,
-                avatar_url=avatar_url,
-                files=files or MISSING,
-                embeds=embeds or MISSING,
-            )
+            sent = False
+            while not sent:
+                try:
+                    await self.webhook.send(
+                        content=content or MISSING,
+                        username=username or MISSING,
+                        avatar_url=avatar_url,
+                        files=files or MISSING,
+                        embeds=embeds or MISSING,
+                    )
+                except asyncio.TimeoutError as err:
+                    self.logger.warning("Webhook delivery timed out.. waiting 10 seconds")
+                    await asyncio.sleep(10)
+                else: sent = True
+
 
             await asyncio.sleep(self.message_delay if not files else self.file_delay)
 
