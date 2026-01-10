@@ -1,7 +1,15 @@
+from typing import Any
+
+
+import asyncio
 from datetime import datetime
 import os
 import re
+
 import config
+from logger import Logger
+
+logger = Logger()
 
 URL_WRAP_REGEX = re.compile(r"(https?://[^\s<>]+)")
 
@@ -52,3 +60,13 @@ def get_image_type(path: str) -> str:
 
 def wrap_url(text: str) -> str:
     return URL_WRAP_REGEX.sub(r"<\1>", text)
+
+async def retry_if_timed_out(async_action, *args, **kwargs) -> Any | None:
+    success = False
+    while not success:
+        try:
+            return await async_action(*args, **kwargs)
+        except asyncio.TimeoutError as err:
+            logger.warning("API request timed out.. waiting 10 seconds")
+            await asyncio.sleep(10)
+        else: success = True

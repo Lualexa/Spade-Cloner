@@ -15,7 +15,7 @@ from discord.ext.commands import Bot, ChannelNotFound, ChannelNotReadable, Cog, 
 import config
 from core.constants import MAX_FILE_SIZE, MAX_MESSAGE_LENGTH
 from core.types import Message
-from core.utils import get_image_type, timestamp_to_datetime, wrap_url
+from core.utils import get_image_type, retry_if_timed_out, timestamp_to_datetime, wrap_url
 from logger import Logger
 
 from core.iterator import ArchiveStatisticsError, ArchivedMessageIterator, IterStatsType
@@ -78,7 +78,7 @@ class Cloner(Cog):
             user: User | None = self.client.get_user(user_id) if user_id != DELETED_USER_ID else None
             if not user and user_id != DELETED_USER_ID:
                 try:
-                    user = await self.client.fetch_user(user_id)
+                    user = await retry_if_timed_out(self.client.fetch_user, user_id)
                 except (NotFound, DiscordServerError) as err:
                     # Could be a webhook (?): last attempt at fetching a user (hardcoded)
                     user = await self.hardcoded_webhook_author_fetch(user_id)
@@ -350,7 +350,7 @@ class Cloner(Cog):
                 return None
                 
         try:
-            return await self.client.fetch_user(user_id)
+            return await retry_if_timed_out(self.client.fetch_user, user_id)
         except (NotFound, DiscordServerError) as err:
             return None
 

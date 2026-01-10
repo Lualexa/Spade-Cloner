@@ -10,6 +10,7 @@ from typing import List, Sequence
 from discord.utils import MISSING
 from discord import TextChannel, VoiceChannel, Webhook
 
+from core.utils import retry_if_timed_out
 from logger import Logger
 
 class NoWebhook(Exception):
@@ -51,21 +52,13 @@ class WebhookManager:
             raise NoWebhook()
 
         async with self._lock:
-            sent = False
-            while not sent:
-                try:
-                    await self.webhook.send(
-                        content=content or MISSING,
-                        username=username or MISSING,
-                        avatar_url=avatar_url,
-                        files=files or MISSING,
-                        embeds=embeds or MISSING,
-                    )
-                except asyncio.TimeoutError as err:
-                    self.logger.warning("Webhook delivery timed out.. waiting 10 seconds")
-                    await asyncio.sleep(10)
-                else: sent = True
-
+            await retry_if_timed_out(self.webhook.send,
+                content=content or MISSING,
+                username=username or MISSING,
+                avatar_url=avatar_url,
+                files=files or MISSING,
+                embeds=embeds or MISSING
+            )
 
             await asyncio.sleep(self.message_delay if not files else self.file_delay)
 
