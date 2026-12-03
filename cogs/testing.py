@@ -13,7 +13,7 @@ from core.constants import MAX_FILE_SIZE, MAX_MESSAGE_LENGTH
 from core.types import Message
 from logger import Logger
 
-from core.iterator import ArchivedChannelIterator
+from core.iterator import ArchivedMessageIterator
 from core.webhooks import WebhookManager
 
 logger = Logger()
@@ -33,7 +33,7 @@ class Testing(Cog):
         # Loop through all archived channels
         for channel_id in utils.get_archived_channels():
             print(f"Starting {channel_id}")
-            for i, message in enumerate[Message](ArchivedChannelIterator(channel_id)):
+            for i, message in enumerate[Message](ArchivedMessageIterator(channel_id)):
 
                 if message.is_blacklisted():
                     blacklisted.append(message)
@@ -54,7 +54,7 @@ class Testing(Cog):
         # Loop through all archived channels
         for channel_id in utils.get_archived_channels():
             print(f"Starting {channel_id}")
-            for i, message in enumerate[Message](ArchivedChannelIterator(channel_id)):
+            for i, message in enumerate[Message](ArchivedMessageIterator(channel_id)):
 
                 if len(message.attachments) == 0:
                     continue
@@ -149,15 +149,19 @@ Sed maxime iure ea recusandae pariatur placeat inventore. Deleniti sed unde aper
         manager: WebhookManager = await WebhookManager.new(output_channel, "Message cloning")
 
         # Message content
-        content: str = ctx.message.content.replace("!cloneme", "")
+        text_content: str = ctx.message.content.replace("!cloneme", "")
 
-        if not content:
-            content = "You didn't write anything after so... WAWA :3"
+        if not text_content:
+            text_content = "You didn't write anything after so... WAWA :3"
 
-        print(content)
+        print(text_content)
 
         # Write messages
-        await manager.send(content=content, username=f"{ctx.author.display_name} V2", avatar_url=ctx.author.display_avatar.url)
+        while len(text_content) >= MAX_MESSAGE_LENGTH:
+            await manager.send(content=text_content[:MAX_MESSAGE_LENGTH], username=f"{ctx.author.display_name} V2", avatar_url=ctx.author.display_avatar.url)
+            text_content = text_content[MAX_MESSAGE_LENGTH:]
+
+        await manager.send(content=text_content, username=f"{ctx.author.display_name} V2", avatar_url=ctx.author.display_avatar.url)
         
         # Cleanup
         await manager.cleanup()
