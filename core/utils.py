@@ -6,6 +6,8 @@ from datetime import datetime
 import os
 import re
 
+from discord.ext.commands import CommandInvokeError
+
 import config
 from logger import Logger
 
@@ -66,7 +68,7 @@ async def retry_if_timed_out(async_action, *args, **kwargs) -> Any | None:
     while not success:
         try:
             return await async_action(*args, **kwargs)
-        except asyncio.TimeoutError as err:
+        except (asyncio.TimeoutError, CommandInvokeError) as err:
             logger.warning("API request timed out.. waiting 10 seconds")
             await asyncio.sleep(10)
         else: success = True
