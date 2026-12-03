@@ -30,15 +30,15 @@ class WebhookManager:
         self.webhooks: list[Webhook] | None = []
         self.webhook_generator: Generator[Webhook, Any]
         self.purpose: str = purpose
-        self.webhook_count = 5
+        self.webhook_count = 3
 
         # Important for figuring out which webhook to use
         self.last_username: str | None =    "" 
         self.current_username: str | None = ""
 
         # Rate limiting
-        self.message_delay = 1.5
-        self.file_delay = 2
+        self.message_delay = 1.6
+        self.file_delay = 1.6
 
     # Webhook manager factory
     @classmethod
